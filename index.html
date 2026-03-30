@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Business Intelligence Platform | Complete Business Analytics Suite</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Heatmap -->
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Moment.js for timeline -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', 'Bangla', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; 
+            background: #0f172a; 
+            overflow: hidden; 
+            height: 100vh;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #006A4E; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #F42A41; }
+        
+        .dashboard-container { display: flex; height: 100vh; width: 100%; position: relative; }
+        
+        /* Left Panel - Adjustable */
+        .left-panel {
+            width: 420px; min-width: 340px; max-width: 580px;
+            background: linear-gradient(180deg, #006A4E 0%, #004d3a 100%);
+            color: white; display: flex; flex-direction: column; overflow-y: auto;
+            position: relative; z-index: 10; box-shadow: 4px 0 20px rgba(0,0,0,0.1);
+        }
+        
+        /* Right Panel - Adjustable */
+        .right-panel {
+            width: 540px; min-width: 420px; max-width: 780px;
+            background: #ffffff; overflow-y: auto; position: relative; z-index: 10;
+            box-shadow: -4px 0 20px rgba(0,0,0,0.05);
+        }
+        body.dark-mode .right-panel { background: #1e293b; color: #e2e8f0; }
+        
+        /* Map Area */
+        .map-area { flex: 1; position: relative; min-width: 320px; background: #e8eef2; }
+        #map { height: 100%; width: 100%; background: #e8eef2; }
+        
+        /* Resize Handles */
+        .resize-handle {
+            position: absolute; top: 0; width: 8px; height: 100%;
+            cursor: ew-resize; background: transparent; z-index: 1000;
+            transition: all 0.2s;
+        }
+        .resize-handle:hover { background: #F42A41; width: 10px; }
+        .left-resize { right: -4px; }
+        .right-resize { left: -4px; }
+        body.dragging { cursor: ew-resize !important; user-select: none !important; }
+        body.dragging * { pointer-events: none; }
+        
+        /* Sidebar Components */
+        .sidebar-header { 
+            padding: 1.2rem; 
+            border-bottom: 1px solid rgba(255,255,255,0.2); 
+            background: rgba(0,0,0,0.2);
+            position: sticky; top: 0; z-index: 20;
+        }
+        .logo { font-size: 1.4rem; font-weight: 700; display: flex; align-items: center; gap: 0.75rem; }
+        .logo i { font-size: 1.8rem; color: #F42A41; }
+        .logo span { color: #F42A41; }
+        
+        .dark-mode-toggle {
+            background: rgba(255,255,255,0.2); border: none; border-radius: 50%;
+            width: 36px; height: 36px; cursor: pointer; color: white;
+            transition: all 0.2s;
+        }
+        .dark-mode-toggle:hover { background: rgba(255,255,255,0.3); transform: scale(1.05); }
+        
+        .stats-panel { padding: 1rem 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.15); }
+        .filter-label { 
+            font-size: 0.7rem; text-transform: uppercase; font-weight: 700; 
+            margin-bottom: 0.8rem; opacity: 0.8; letter-spacing: 1.5px;
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        .stat-card {
+            background: rgba(255,255,255,0.12); border-radius: 12px; padding: 0.9rem;
+            margin-bottom: 0.8rem; cursor: pointer; transition: all 0.2s;
+            backdrop-filter: blur(10px);
+        }
+        .stat-card:hover { transform: translateX(5px); background: rgba(255,255,255,0.2); }
+        .stat-value { font-size: 1.5rem; font-weight: 800; margin-top: 0.3rem; }
+        .stat-trend { font-size: 0.7rem; margin-top: 0.3rem; display: flex; align-items: center; gap: 0.3rem; }
+        .trend-up { color: #10b981; }
+        .trend-down { color: #f97316; }
+        
+        .product-buttons {
+            display: flex; flex-wrap: wrap; gap: 0.5rem;
+        }
+        .product-btn {
+            padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1); cursor: pointer; font-size: 0.75rem;
+            font-weight: 500; color: white; transition: all 0.2s;
+        }
+        .product-btn:hover { background: rgba(255,255,255,0.25); transform: translateY(-2px); }
+        .product-btn.active { background: #F42A41; border-color: #F42A41; box-shadow: 0 2px 8px rgba(244,42,65,0.3); }
+        
+        .trending-item, .region-item, .competitor-item, .product-performance-item {
+            background: rgba(255,255,255,0.1); border-radius: 10px; padding: 0.7rem;
+            margin-bottom: 0.6rem; display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .trending-item:hover, .region-item:hover, .competitor-item:hover, .product-performance-item:hover {
+            background: rgba(255,255,255,0.2); transform: translateX(5px);
+        }
+        
+        /* Map Legend */
+        .map-legend {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(255,255,255,0.96); padding: 14px; border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15); z-index: 1000; font-size: 11px;
+            min-width: 180px; backdrop-filter: blur(8px);
+        }
+        body.dark-mode .map-legend { background: rgba(30,41,59,0.96); color: #e2e8f0; }
+        .legend-title { font-weight: 800; margin-bottom: 10px; font-size: 12px; }
+        .legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .legend-color { width: 16px; height: 16px; border-radius: 50%; }
+        
+        /* Right Panel Tabs */
+        .detail-tabs {
+            display: flex; border-bottom: 2px solid #e2e8f0; background: white;
+            position: sticky; top: 0; z-index: 15; overflow-x: auto; white-space: nowrap;
+            scrollbar-width: none; /* Firefox */
+        }
+        .detail-tabs::-webkit-scrollbar { display: none; /* Chrome/Safari */ }
+        body.dark-mode .detail-tabs { background: #1e293b; border-color: #334155; }
+        .detail-tab {
+            flex: 0 0 auto; padding: 0.9rem 1.2rem; text-align: center; cursor: pointer;
+            font-size: 0.75rem; font-weight: 700; border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        .detail-tab:hover { background: rgba(0,106,78,0.05); }
+        .detail-tab.active { border-bottom-color: #006A4E; color: #006A4E; background: rgba(0,106,78,0.05); }
+        .tab-content { display: none; padding: 1.2rem; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .region-header {
+            background: linear-gradient(135deg, #006A4E, #004d3a);
+            color: white; padding: 1rem 1.2rem; position: sticky; top: 0; z-index: 14;
+        }
+        .breadcrumb { font-size: 0.8rem; opacity: 0.9; cursor: pointer; display: inline-block; }
+        .breadcrumb span:hover { text-decoration: underline; }
+        
+        .info-card {
+            background: #f8fafc; border-radius: 14px; padding: 1rem; margin-bottom: 1rem;
+            border-left: 4px solid #006A4E; transition: all 0.2s;
+        }
+        body.dark-mode .info-card { background: #0f172a; }
+        .info-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        
+        .stock-level { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+        .stock-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+        
+        .timeline-item {
+            display: flex; gap: 15px; padding: 12px 0; border-bottom: 1px solid #e2e8f0;
+            transition: all 0.2s;
+        }
+        .timeline-item:hover { background: #f8fafc; padding-left: 10px; }
+        body.dark-mode .timeline-item:hover { background: #0f172a; }
+        .timeline-date { min-width: 95px; font-weight: 700; color: #006A4E; font-size: 0.75rem; }
+        .timeline-badge {
+            width: 28px; height: 28px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; font-size: 0.7rem;
+        }
+        .badge-regulatory { background: #fef3c7; color: #d97706; }
+        .badge-market { background: #e0e7ff; color: #4f46e5; }
+        .badge-business { background: #d1fae5; color: #059669; }
+        
+        .competitor-card {
+            background: #f1f5f9; border-radius: 12px; padding: 1rem; margin-bottom: 0.8rem;
+            display: flex; justify-content: space-between; align-items: center;
+            transition: all 0.2s;
+        }
+        body.dark-mode .competitor-card { background: #0f172a; }
+        .competitor-card:hover { transform: translateX(5px); background: #e2e8f0; }
+        
+        .metric-box {
+            text-align: center; padding: 0.8rem; background: #f1f5f9; border-radius: 12px;
+            transition: all 0.2s;
+        }
+        body.dark-mode .metric-box { background: #0f172a; }
+        .metric-box:hover { transform: translateY(-3px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        
+        .reset-layout {
+            position: absolute; bottom: 20px; left: 20px;
+            background: #006A4E; color: white; border: none; padding: 8px 16px;
+            border-radius: 10px; cursor: pointer; z-index: 1000; font-size: 12px;
+            display: flex; align-items: center; gap: 8px; font-weight: 600;
+            transition: all 0.2s;
+        }
+        .reset-layout:hover { background: #F42A41; transform: scale(1.05); }
+
+        .reset-map {
+            position: absolute; bottom: 20px; left: 160px;
+            background: #ffffff; color: #006A4E; border: 1px solid #006A4E; 
+            padding: 8px 16px; border-radius: 10px; cursor: pointer; z-index: 1000; 
+            font-size: 12px; display: flex; align-items: center; gap: 8px; 
+            font-weight: 600; transition: all 0.2s;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        body.dark-mode .reset-map { background: #1e293b; color: #10b981; border-color: #10b981; }
+        .reset-map:hover { background: #006A4E; color: white; transform: scale(1.05); }
+
+        .btn-back-container {
+            position: absolute; bottom: 65px; left: 20px;
+            display: none; z-index: 1000;
+        }
+
+        .map-btn {
+            background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0; 
+            padding: 8px 16px; border-radius: 10px; cursor: pointer;
+            font-size: 12px; display: flex; align-items: center; gap: 8px;
+            font-weight: 600; transition: all 0.2s;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        body.dark-mode .map-btn { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+        .map-btn:hover { background: #f8fafc; transform: translateY(-2px); }
+        body.dark-mode .map-btn:hover { background: #334155; }
+        
+        .heat-toggle-bar {
+            position: absolute; bottom: 20px; left: 300px;
+            background: rgba(255,255,255,0.9); padding: 8px 16px;
+            border-radius: 10px; cursor: pointer; z-index: 1000; font-size: 12px;
+            display: flex; align-items: center; gap: 10px; font-weight: 600;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+        }
+        body.dark-mode .heat-toggle-bar { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+        .heat-toggle-bar:hover { background: #f8fafc; }
+        body.dark-mode .heat-toggle-bar:hover { background: #334155; }
+        
+        .switch {
+            position: relative; display: inline-block; width: 34px; height: 20px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #cbd5e1; transition: .4s; border-radius: 20px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px;
+            background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #006A4E; }
+        input:checked + .slider:before { transform: translateX(14px); }
+        
+        .product-rank {
+            display: inline-block; padding: 2px 8px; border-radius: 20px;
+            font-size: 0.7rem; font-weight: 700;
+        }
+        .rank-1 { background: #fbbf24; color: #78350f; }
+        .rank-2 { background: #cbd5e1; color: #1e293b; }
+        .rank-3 { background: #fdba74; color: #7c2d12; }
+        
+        .selection-highlight {
+            background: rgba(244,42,65,0.2);
+            border: 2px solid #F42A41;
+            animation: pulse 0.5s ease;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .tooltip-custom {
+            position: absolute;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            pointer-events: none;
+            z-index: 2000;
+        }
+
+        .marker-label-tooltip {
+            background: rgba(0,0,0,0.7) !important;
+            border: 1px solid rgba(255,255,255,0.3) !important;
+            color: white !important;
+            font-weight: 700 !important;
+            padding: 2px 8px !important;
+            border-radius: 10px !important;
+            font-size: 10px !important;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3) !important;
+        }
+
+        /* Custom Marker Styles */
+        .custom-marker {
+            background: none !important;
+            border: none !important;
+        }
+        .marker-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .marker-container:hover {
+            transform: scale(1.2) translateY(-5px);
+        }
+        .marker-icon {
+            width: 32px;
+            height: 32px;
+            background: #006A4E;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 2px solid white;
+        }
+        .marker-icon i {
+            transform: rotate(45deg);
+            color: white;
+            font-size: 14px;
+        }
+        .marker-label {
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            white-space: nowrap;
+            font-weight: 600;
+            margin-top: 5px;
+            pointer-events: none;
+        }
+
+        /* Responsive Styles */
+        @media (max-width: 1200px) {
+            .left-panel { width: 340px; min-width: 300px; }
+            .right-panel { width: 440px; min-width: 380px; }
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-container { flex-direction: column; height: auto; overflow-x: hidden; }
+            body { overflow: auto; height: auto; }
+            .left-panel, .right-panel { 
+                width: 100% !important; 
+                max-width: none !important; 
+                min-width: 0 !important; 
+                height: auto !important; 
+                max-height: 600px;
+                position: static; 
+                box-shadow: none;
+            }
+            .map-area { 
+                height: 500px; 
+                width: 100%; 
+                flex: none; 
+                order: -1; /* Map on top for tablets */
+            }
+            .resize-handle { display: none; }
+            .reset-layout { display: none; }
+            .heat-toggle-bar { left: 20px; bottom: 80px; }
+            .reset-map { left: 20px; bottom: 20px; }
+        }
+
+        @media (max-width: 768px) {
+            .map-area { height: 400px; }
+            .logo { font-size: 1.1rem; }
+            .stat-value { font-size: 1.2rem; }
+            .map-legend { display: none; } /* Hide legend on small mobile to save space */
+            .detail-tabs { flex-wrap: nowrap; overflow-x: auto; }
+            .detail-tab { padding: 0.7rem 1rem; font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- LEFT PANEL -->
+        <div class="left-panel" id="leftPanel">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-chart-line"></i>
+                    <div>Business<span> Intelligent</span> <span style="font-size: 0.7rem;">🇧🇩 </span></div>
+                </div>
+                <button class="dark-mode-toggle" onclick="toggleDarkMode()">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+            
+            <!-- Product Filter Section -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-filter"></i> পণ্য ক্যাটাগরি ফিল্টার</div>
+                <div class="product-buttons" id="productButtons"></div>
+            </div>
+            
+            <!-- National Statistics -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-chart-simple"></i> জাতীয় সারাংশ</div>
+                <div class="stat-card" onclick="showNationalOverview()">
+                    <div class="stat-label">মোট রাজস্ব (বর্তমান বছর)</div>
+                    <div class="stat-value" id="totalRevenue">৳০</div>
+                    <div class="stat-trend"><i class="fas fa-arrow-up trend-up"></i> <span class="trend-up">২৪.৫%</span> পূর্ববর্তী বছর থেকে</div>
+                </div>
+                <div class="stat-card" onclick="showProductPerformance()">
+                    <div class="stat-label">মোট পণ্য বিক্রয়</div>
+                    <div class="stat-value" id="totalUnits">0</div>
+                    <div class="stat-trend"><i class="fas fa-arrow-up trend-up"></i> <span class="trend-up">১৫.৮%</span> গত মাসে</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">সক্রিয় বিভাগ / জেলা</div>
+                    <div class="stat-value" id="activeRegions">৮ বিভাগ / ৬৪ জেলা</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">মোট বাজার শেয়ার</div>
+                    <div class="stat-value" id="marketShare">২৮.৫%</div>
+                    <div class="stat-trend"><i class="fas fa-arrow-up trend-up"></i> <span class="trend-up">৩.২%</span> এই মাসে</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">গ্রাহক সন্তুষ্টি সূচক</div>
+                    <div class="stat-value" id="customerSatisfaction">৮৭.৪%</div>
+                    <div class="stat-trend"><i class="fas fa-arrow-up trend-up"></i> <span class="trend-up">৪.২%</span> গত ৩ মাসে</div>
+                </div>
+            </div>
+            
+            <!-- Best Selling Products -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-crown"></i> সবচেয়ে বেশি বিক্রি হওয়া পণ্য</div>
+                <div id="bestSellingProducts"></div>
+            </div>
+            
+            <!-- Worst Selling Products -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-exclamation-triangle"></i> সবচেয়ে কম বিক্রি হওয়া পণ্য</div>
+                <div id="worstSellingProducts"></div>
+            </div>
+            
+            <!-- Trending Products -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-fire"></i> ট্রেন্ডিং পণ্য 🔥</div>
+                <div id="trendingProductsList"></div>
+            </div>
+            
+            <!-- Top Regions -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-trophy"></i> শীর্ষ বিভাগসমূহ (রাজস্ব অনুযায়ী)</div>
+                <div id="topRegionsList"></div>
+            </div>
+            
+            <!-- Competitors Summary -->
+            <div class="stats-panel">
+                <div class="filter-label"><i class="fas fa-chart-line"></i> প্রধান প্রতিযোগী বিশ্লেষণ</div>
+                <div id="competitorsSummary"></div>
+            </div>
+        </div>
+
+        <div class="resize-handle left-resize" id="leftResizeHandle"></div>
+
+        <!-- MAP AREA -->
+        <div class="map-area">
+            <div id="map"></div>
+            <div class="map-legend">
+                <div class="legend-title"><i class="fas fa-map-marker-alt"></i> মানচিত্রের ব্যাখ্যা</div>
+                <div class="legend-item"><div class="legend-color" style="background: #006A4E;"></div><span>বিভাগ সদর (বড় বৃত্ত)</span></div>
+                <div class="legend-item"><div class="legend-color" style="background: #F42A41;"></div><span>জেলা (ছোট বিন্দু)</span></div>
+                <div class="legend-item"><i class="fas fa-circle" style="color: #10b981; font-size: 10px;"></i><span>সবুজ = স্থিতিশীল (উচ্চ বিক্রয়)</span></div>
+                <div class="legend-item"><i class="fas fa-circle" style="color: #f59e0b; font-size: 10px;"></i><span>কমলা = সতর্কতা (মাঝারি বিক্রয়)</span></div>
+                <div class="legend-item"><i class="fas fa-circle" style="color: #ef4444; font-size: 10px;"></i><span>লাল = জরুরি (কম বিক্রয়)</span></div>
+                <div class="legend-item"><i class="fas fa-chart-line"></i><span>হিটম্যাপ = রাজস্ব ঘনত্ব</span></div>
+                <div class="legend-item"><i class="fas fa-mouse-pointer"></i><span>ক্লিক করুন বিস্তারিত দেখতে</span></div>
+            </div>
+
+            <div class="heat-toggle-bar">
+                <span><i class="fas fa-fire" style="color: #F42A41;"></i> বিক্রয় হিটম্যাপ</span>
+                <label class="switch">
+                    <input type="checkbox" id="heatToggle" checked onchange="toggleHeatmap(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="map-controls" id="mapControls" style="display: none;">
+                <button class="map-btn" onclick="goBack()" title="পেছনে যান" style="color: #F42A41;">
+                    <i class="fas fa-arrow-left"></i> পেছনে
+                </button>
+            </div>
+
+            <button class="reset-layout" onclick="resetLayout()">
+                <i class="fas fa-arrows-alt-h"></i> রিসেট লেআউট
+            </button>
+
+            <button class="reset-map" onclick="resetMap()">
+                <i class="fas fa-sync-alt"></i> রিসেট ম্যাপ
+            </button>
+        </div>
+
+        <div class="resize-handle right-resize" id="rightResizeHandle"></div>
+
+        <!-- RIGHT PANEL -->
+        <div class="right-panel" id="rightPanel">
+            <div class="region-header">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem;">
+                    <button id="backBtn" onclick="goBack()" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s;">
+                        <i class="fas fa-arrow-left"></i> পেছনে যান
+                    </button>
+                    <div class="breadcrumb" onclick="goBack()">
+                        <span id="breadcrumbText">বাংলাদেশ</span> <i class="fas fa-chevron-right"></i> 
+                        <span id="selectedName">এলাকা নির্বাচন করুন</span>
+                    </div>
+                </div>
+                <div class="region-meta" style="font-size: 0.7rem;">
+                    <i class="fas fa-info-circle"></i> মানচিত্রে ক্লিক করুন বিস্তারিত তথ্য দেখতে | ডান প্যানেলের ট্যাব ব্যবহার করুন
+                </div>
+            </div>
+            <div class="detail-tabs" id="detailTabs">
+                <div class="detail-tab active" data-tab="overview">📊 Overview</div>
+                <div class="detail-tab" data-tab="products">🛍️ Products</div>
+                <div class="detail-tab" data-tab="productTimeline">📈 Timeline</div>
+                <div class="detail-tab" data-tab="bestWorst">⭐ Best/Worst</div>
+                <div class="detail-tab" data-tab="competitors">🏢 Competitors</div>
+                <div class="detail-tab" data-tab="inventory">📦 Inventory</div>
+                <div class="detail-tab" data-tab="supplychain">🚚 Supply Chain</div>
+                <div class="detail-tab" data-tab="forecast">📈 Forecast</div>
+                <div class="detail-tab" data-tab="disasterImpact">🌪️ Disaster Impact</div>
+                <div class="detail-tab" data-tab="aiForecast">🤖 AI Forecast</div>
+                <div class="detail-tab" data-tab="priceMonitor">💰 Price Monitor</div>
+                <div class="detail-tab" data-tab="customerSegments">👥 Customer Segments</div>
+                <div class="detail-tab" data-tab="routeOptimization">🚚 Route Optimization</div>
+                <div class="detail-tab" data-tab="storeLocator">📍 Store Locator</div>
+                <div class="detail-tab" data-tab="profitability">💵 Profitability</div>
+                <div class="detail-tab" data-tab="inventoryOptimizer">📦 Inventory Optimizer</div>
+                <div class="detail-tab" data-tab="supplierScorecard">📋 Supplier Scorecard</div>
+                <div class="detail-tab" data-tab="smartAlerts">🔔 Smart Alerts</div>
+                <div class="detail-tab" data-tab="reportGenerator">📄 Report Generator</div>
+                <div class="detail-tab" data-tab="apiMarketplace">🔌 API Marketplace</div>
+                <div class="detail-tab" data-tab="sentimentAnalysis">😊 Sentiment Analysis</div>
+                <div class="detail-tab" data-tab="carbonTracker">🌱 Carbon Tracker</div>
+                <div class="detail-tab" data-tab="economicImpact">📉 Economic Impact</div>
+                <div class="detail-tab" data-tab="leaderboards">🏆 Leaderboards</div>
+                <div class="detail-tab" data-tab="dataStorytelling">📖 Data Storytelling</div>
+                <div class="detail-tab" data-tab="rbac">🔐 RBAC</div>
+                <div class="detail-tab" data-tab="complianceDashboard">✅ Compliance</div>
+                <div class="detail-tab" data-tab="networkGraph">🕸️ Network Graph</div>
+                <div class="detail-tab" data-tab="threeDView">🧊 3D View</div>
+            </div>
+            <div id="regionDetailsContent">
+                <div style="text-align: center; padding: 3rem;">
+                    <i class="fas fa-hand-pointer" style="font-size: 3rem; opacity: 0.5; margin-bottom: 1rem; display: block;"></i>
+                    <p>মানচিত্রে বিভাগ বা জেলা নির্বাচন করুন</p>
+                    <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">অথবা নিচের ট্যাব থেকে বিভিন্ন বিশ্লেষণ দেখুন</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // RESIZABLE PANELS FUNCTIONALITY
+        // ============================================
+        const leftPanel = document.getElementById('leftPanel');
+        const rightPanel = document.getElementById('rightPanel');
+        const leftHandle = document.getElementById('leftResizeHandle');
+        const rightHandle = document.getElementById('rightResizeHandle');
+        let isDraggingLeft = false, isDraggingRight = false, startX, startLeftWidth, startRightWidth;
+        
+        leftHandle.addEventListener('mousedown', (e) => {
+            isDraggingLeft = true;
+            startX = e.clientX;
+            startLeftWidth = leftPanel.offsetWidth;
+            document.body.classList.add('dragging');
+            e.preventDefault();
+        });
+        
+        rightHandle.addEventListener('mousedown', (e) => {
+            isDraggingRight = true;
+            startX = e.clientX;
+            startRightWidth = rightPanel.offsetWidth;
+            document.body.classList.add('dragging');
+            e.preventDefault();
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (isDraggingLeft) {
+                let newWidth = startLeftWidth + (e.clientX - startX);
+                newWidth = Math.min(580, Math.max(340, newWidth));
+                leftPanel.style.width = newWidth + 'px';
+                if (window.map) setTimeout(() => map.invalidateSize(), 50);
+            }
+            if (isDraggingRight) {
+                let newWidth = startRightWidth + (startX - e.clientX);
+                newWidth = Math.min(780, Math.max(420, newWidth));
+                rightPanel.style.width = newWidth + 'px';
+                if (window.map) setTimeout(() => map.invalidateSize(), 50);
+            }
+        });
+        
+        document.addEventListener('mouseup', () => {
+            isDraggingLeft = false;
+            isDraggingRight = false;
+            document.body.classList.remove('dragging');
+        });
+        
+        function resetLayout() {
+            leftPanel.style.width = '420px';
+            rightPanel.style.width = '540px';
+            setTimeout(() => map.invalidateSize(), 50);
+        }
+        
+        // ============================================
+        // COMPLETE BANGLADESH DATA
+        // ============================================
+        
+        // Product Categories
+        const productCategories = [
+            { id: "electronics", name: "ইলেকট্রনিক্স", icon: "fa-mobile-alt", color: "#3b82f6" },
+            { id: "fashion", name: "ফ্যাশন", icon: "fa-tshirt", color: "#ec489a" },
+            { id: "food", name: "খাদ্য পণ্য", icon: "fa-utensils", color: "#f59e0b" },
+            { id: "home", name: "হোম অ্যাপ্লায়েন্স", icon: "fa-home", color: "#10b981" },
+            { id: "agriculture", name: "কৃষি পণ্য", icon: "fa-seedling", color: "#84cc16" },
+            { id: "pharma", name: "ফার্মাসিউটিক্যালস", icon: "fa-capsules", color: "#8b5cf6" },
+            { id: "beauty", name: "বিউটি কেয়ার", icon: "fa-spa", color: "#f472b6" },
+            { id: "sports", name: "স্পোর্টস", icon: "fa-futbol", color: "#ef4444" }
+        ];
+        
+        // Product Performance Data (Sales timeline)
+        const productPerformance = {
+            "electronics": {
+                name: "ইলেকট্রনিক্স",
+                monthlySales: [12500, 14200, 15800, 17200, 18900, 20500, 22800, 24500, 26800, 28500, 31200, 34500],
+                growth: 28.5,
+                marketShare: 32,
+                bestSellers: ["স্মার্টফোন", "ল্যাপটপ", "ই-বাইক", "স্মার্ট ওয়াচ"],
+                worstSellers: ["এমপি৩ প্লেয়ার", "ডিজিটাল ক্যামেরা", "এফএম রেডিও"],
+                trends: ["up", "up", "up", "stable", "down"]
+            },
+            "fashion": {
+                name: "ফ্যাশন",
+                monthlySales: [18500, 19200, 20100, 19800, 21200, 22800, 23500, 24200, 25100, 26500, 27800, 29100],
+                growth: 18.2,
+                marketShare: 28,
+                bestSellers: ["জামদানি শাড়ি", "লেদার জ্যাকেট", "থ্রি-পিস", "হ্যান্ডব্যাগ"],
+                worstSellers: ["বেল্ট", "টাই", "হাতে বোনা মাফলার"],
+                trends: ["up", "up", "up", "up", "stable"]
+            },
+            "food": {
+                name: "খাদ্য পণ্য",
+                monthlySales: [8500, 9200, 9800, 10500, 11200, 12100, 13200, 14100, 15200, 16300, 17500, 18800],
+                growth: 24.3,
+                marketShare: 18,
+                bestSellers: ["জৈব সবজি", "প্রিমিয়াম চা", "মধু", "আমের চাটনি"],
+                worstSellers: ["প্রক্রিয়াজাত মাছ", "প্যাকেট স্ন্যাক্স", "কৃত্রিম রস"],
+                trends: ["up", "up", "up", "up", "up"]
+            },
+            "home": {
+                name: "হোম অ্যাপ্লায়েন্স",
+                monthlySales: [6200, 6800, 7100, 7800, 8500, 9200, 10100, 10900, 11800, 12600, 13500, 14200],
+                growth: 19.8,
+                marketShare: 12,
+                bestSellers: ["এয়ার কন্ডিশনার", "রেফ্রিজারেটর", "ওয়াশিং মেশিন", "এয়ার পিউরিফায়ার"],
+                worstSellers: ["পুরনো মডেলের ফ্যান", "ছোট সাইজের ওভেন", "বেসিক টোস্টার"],
+                trends: ["up", "up", "stable", "up", "up"]
+            },
+            "agriculture": {
+                name: "কৃষি পণ্য",
+                monthlySales: [3200, 3500, 3800, 4100, 4500, 4900, 5400, 5900, 6400, 6900, 7400, 7900],
+                growth: 22.5,
+                marketShare: 5,
+                bestSellers: ["সার", "উন্নত বীজ", "সেচ পাম্প", "কৃষি সরঞ্জাম"],
+                worstSellers: ["পুরনো ট্রাক্টর যন্ত্রাংশ", "কম মানের কীটনাশক"],
+                trends: ["up", "up", "up", "up", "up"]
+            },
+            "pharma": {
+                name: "ফার্মাসিউটিক্যালস",
+                monthlySales: [2800, 3100, 3400, 3700, 4100, 4500, 4900, 5300, 5700, 6100, 6500, 6900],
+                growth: 26.7,
+                marketShare: 3,
+                bestSellers: ["ভিটামিন সাপ্লিমেন্ট", "অ্যান্টিবায়োটিক", "অ্যান্টিহিস্টামিন"],
+                worstSellers: ["পুরনো জেনেরিক ওষুধ", "সিরাপ জাতীয় ওষুধ"],
+                trends: ["up", "up", "up", "stable", "up"]
+            },
+            "beauty": {
+                name: "বিউটি কেয়ার",
+                monthlySales: [2100, 2400, 2700, 3000, 3400, 3800, 4300, 4800, 5300, 5800, 6300, 6800],
+                growth: 32.1,
+                marketShare: 2,
+                bestSellers: ["স্কিন কেয়ার পণ্য", "হেয়ার কেয়ার", "মেকআপ কিট"],
+                worstSellers: ["পুরনো ব্র্যান্ডের লিপস্টিক", "কম মানের পারফিউম"],
+                trends: ["up", "up", "up", "up", "up"]
+            },
+            "sports": {
+                name: "স্পোর্টস",
+                monthlySales: [1800, 2000, 2200, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800],
+                growth: 28.9,
+                marketShare: 2,
+                bestSellers: ["ক্রিকেট ব্যাট", "ফুটবল বুট", "জিম ইকুইপমেন্ট"],
+                worstSellers: ["টেনিস র্যাকেট", "গল্ফ ক্লাব"],
+                trends: ["up", "up", "stable", "up", "up"]
+            }
+        };
+        
+        // Divisions Data
+        const divisions = {
+            "ঢাকা": { 
+                lat: 23.8103, lng: 90.4125, revenue: 12450, growth: 18.5, status: "warning", 
+                marketShare: 32, population: 21000000, onlinePenetration: 68, 
+                districts: ["ঢাকা", "গাজীপুর", "নারায়ণগঞ্জ", "টাঙ্গাইল", "কিশোরগঞ্জ", "মানিকগঞ্জ", "মুন্সীগঞ্জ", "নরসিংদী", "ফরিদপুর", "মাদারীপুর", "শরীয়তপুর", "রাজবাড়ী", "গোপালগঞ্জ"],
+                topProducts: ["electronics", "fashion", "food"]
+            },
+            "চট্টগ্রাম": { 
+                lat: 22.3569, lng: 91.7832, revenue: 8750, growth: 22.3, status: "critical", 
+                marketShare: 22, population: 15000000, onlinePenetration: 55,
+                districts: ["চট্টগ্রাম", "কক্সবাজার", "রাঙ্গামাটি", "বান্দরবান", "খাগড়াছড়ি", "কুমিল্লা", "ফেনী", "ব্রাহ্মণবাড়িয়া", "লক্ষ্মীপুর", "নোয়াখালী", "চাঁদপুর"],
+                topProducts: ["electronics", "food", "agriculture"]
+            },
+            "রাজশাহী": { 
+                lat: 24.3745, lng: 88.6042, revenue: 4850, growth: 15.2, status: "good", 
+                marketShare: 12, population: 11000000, onlinePenetration: 42,
+                districts: ["রাজশাহী", "বগুড়া", "জয়পুরহাট", "নওগাঁ", "নাটোর", "চাঁপাইনবাবগঞ্জ", "পাবনা", "সিরাজগঞ্জ"],
+                topProducts: ["agriculture", "food", "electronics"]
+            },
+            "খুলনা": { 
+                lat: 22.8456, lng: 89.5403, revenue: 5620, growth: 16.8, status: "warning", 
+                marketShare: 14, population: 12000000, onlinePenetration: 48,
+                districts: ["খুলনা", "যশোর", "সাতক্ষীরা", "বাগেরহাট", "কুষ্টিয়া", "মেহেরপুর", "চুয়াডাঙ্গা", "ঝিনাইদহ", "মাগুরা", "নড়াইল"],
+                topProducts: ["fashion", "food", "agriculture"]
+            },
+            "বরিশাল": { 
+                lat: 22.7010, lng: 90.3535, revenue: 3250, growth: 14.5, status: "good", 
+                marketShare: 8, population: 8500000, onlinePenetration: 38,
+                districts: ["বরিশাল", "পটুয়াখালী", "ভোলা", "পিরোজপুর", "ঝালকাঠি", "বরগুনা"],
+                topProducts: ["agriculture", "food", "fashion"]
+            },
+            "সিলেট": { 
+                lat: 24.8949, lng: 91.8687, revenue: 4180, growth: 19.2, status: "warning", 
+                marketShare: 10, population: 9500000, onlinePenetration: 52,
+                districts: ["সিলেট", "মৌলভীবাজার", "হবিগঞ্জ", "সুনামগঞ্জ"],
+                topProducts: ["electronics", "food", "beauty"]
+            },
+            "রংপুর": { 
+                lat: 25.7439, lng: 89.2752, revenue: 3920, growth: 17.3, status: "good", 
+                marketShare: 9, population: 10500000, onlinePenetration: 40,
+                districts: ["রংপুর", "দিনাজপুর", "কুড়িগ্রাম", "গাইবান্ধা", "লালমনিরহাট", "নীলফামারী", "পঞ্চগড়", "ঠাকুরগাঁও"],
+                topProducts: ["agriculture", "food", "electronics"]
+            },
+            "ময়মনসিংহ": { 
+                lat: 24.7471, lng: 90.4203, revenue: 3560, growth: 15.9, status: "good", 
+                marketShare: 8, population: 9800000, onlinePenetration: 45,
+                districts: ["ময়মনসিংহ", "জামালপুর", "শেরপুর", "নেত্রকোণা"],
+                topProducts: ["agriculture", "food", "fashion"]
+            }
+        };
+        
+        // District Data
+        const districtData = {
+            "ঢাকা": { revenue: 4250, growth: 19.2, status: "warning", population: 9800000, products: { electronics: 1850, fashion: 1420, food: 580, home: 320, agriculture: 80, pharma: 0 } },
+            "গাজীপুর": { revenue: 1850, growth: 21.5, status: "good", population: 4200000, products: { electronics: 780, fashion: 520, food: 280, home: 180, agriculture: 90, pharma: 0 } },
+            "নারায়ণগঞ্জ": { revenue: 1560, growth: 18.3, status: "good", population: 3200000, products: { electronics: 620, fashion: 480, food: 220, home: 150, agriculture: 90, pharma: 0 } },
+            "চট্টগ্রাম": { revenue: 2850, growth: 23.1, status: "critical", population: 5100000, products: { electronics: 1120, fashion: 780, food: 420, home: 280, agriculture: 250, pharma: 0 } },
+            "কক্সবাজার": { revenue: 980, growth: 28.5, status: "warning", population: 2800000, products: { electronics: 280, fashion: 320, food: 180, home: 120, agriculture: 80, pharma: 0 } },
+            "রাজশাহী": { revenue: 1120, growth: 16.2, status: "good", population: 2900000, products: { electronics: 320, fashion: 280, food: 220, home: 150, agriculture: 150, pharma: 0 } },
+            "খুলনা": { revenue: 1250, growth: 17.5, status: "warning", population: 3100000, products: { electronics: 380, fashion: 320, food: 260, home: 180, agriculture: 110, pharma: 0 } },
+            "সিলেট": { revenue: 1180, growth: 20.1, status: "warning", population: 2900000, products: { electronics: 420, fashion: 320, food: 220, home: 140, agriculture: 80, pharma: 0 } }
+        };
+        
+        // Competitors Data
+        const competitorsData = {
+            "ঢাকা": [
+                { name: "Daraz Bangladesh", marketShare: 35, strength: "ই-কমার্স নেতা", growth: 12, products: ["electronics", "fashion", "home"], revenue: "৪,২০০ কোটি" },
+                { name: "Pickaboo", marketShare: 18, strength: "ইলেকট্রনিক্স ফোকাস", growth: 8, products: ["electronics"], revenue: "২,১০০ কোটি" },
+                { name: "Chaldal", marketShare: 12, strength: "খাদ্য ডেলিভারি", growth: 25, products: ["food"], revenue: "১,৪০০ কোটি" },
+                { name: "PriyoShop", marketShare: 8, strength: "B2B প্ল্যাটফর্ম", growth: 45, products: ["all"], revenue: "৯০০ কোটি" }
+            ],
+            "চট্টগ্রাম": [
+                { name: "Chittagong Mart", marketShare: 28, strength: "স্থানীয় নেটওয়ার্ক", growth: 15, products: ["all"], revenue: "১,৮০০ কোটি" },
+                { name: "Daraz Bangladesh", marketShare: 25, strength: "জাতীয় ব্র্যান্ড", growth: 12, products: ["electronics", "fashion"], revenue: "১,৬০০ কোটি" }
+            ],
+            "রাজশাহী": [
+                { name: "Rajshahi Bazar", marketShare: 32, strength: "কৃষি পণ্যে আধিপত্য", growth: 18, products: ["agriculture", "food"], revenue: "১,২০০ কোটি" },
+                { name: "Local Mart", marketShare: 20, strength: "স্থানীয় সংযোগ", growth: 10, products: ["all"], revenue: "৭৫০ কোটি" }
+            ]
+        };
+        
+        // Timeline Events
+        const timelineEvents = [
+            { date: "২০২৬-০৩-২৫", title: "নতুন ভ্যাট নিয়ম চালু", type: "regulatory", impact: "high", description: "ইলেকট্রনিক্স পণ্যে ১৫% ভ্যাট আরোপ, বিক্রয় ৮% কমেছে" },
+            { date: "২০২৬-০৩-২০", title: "ই-বাইক বিক্রয় রেকর্ড", type: "market", impact: "high", description: "গত মাসে ই-বাইক বিক্রয় ৭৮% বেড়েছে, ৪৫০ ইউনিট বিক্রি" },
+            { date: "২০২৬-০৩-১৫", title: "প্রতিযোগী মূল্য হ্রাস", type: "market", impact: "medium", description: "Daraz ই-কমার্স পণ্যে ২০% ছাড় ঘোষণা করেছে" },
+            { date: "২০২৬-০৩-১০", title: "জামদানি শাড়ি লঞ্চ", type: "business", impact: "high", description: "নতুন কালেকশন লঞ্চ, ৩ দিনে ৮০০ পিস বিক্রি" },
+            { date: "২০২৬-০৩-০৫", title: "স্মার্ট হোম ডিভাইস লঞ্চ", type: "business", impact: "high", description: "৫টি নতুন স্মার্ট হোম ডিভাইস বাজারে এসেছে" },
+            { date: "২০২৬-০২-২৮", title: "ঢাকা আন্তর্জাতিক বাণিজ্য মেলা", type: "event", impact: "medium", description: "মেলায় অংশগ্রহণ, ২.৫ কোটি টাকার অর্ডার" },
+            { date: "২০২৬-০২-২০", title: "সাপ্লাই চেইন উন্নয়ন", type: "operations", impact: "medium", description: "চট্টগ্রাম বন্দরে নতুন গুদাম স্থাপন, ডেলিভারি সময় ২০% কমেছে" },
+            { date: "২০২৬-০২-১৫", title: "ডিজিটাল মার্কেটিং ক্যাম্পেইন", type: "marketing", impact: "high", description: "ভাইরাল ক্যাম্পেইন, ওয়েবসাইট ট্রাফিক ১৫০% বেড়েছে" },
+            { date: "২০২৬-০২-১০", title: "জৈব সবজি চাহিদা বৃদ্ধি", type: "market", impact: "high", description: "জৈব সবজির চাহিদা ৮৯% বেড়েছে, দাম ১৫% বেড়েছে" },
+            { date: "২০২৬-০২-০৫", title: "সোলার প্যানেল সাবসিডি", type: "regulatory", impact: "high", description: "সরকারি সাবসিডি ঘোষণা, বিক্রয় ১১২% বেড়েছে" },
+            { date: "২০২৬-০১-২৮", title: "বাজেট ঘোষণা", type: "regulatory", impact: "medium", description: "২০২৬-২৭ অর্থবছরের বাজেট ঘোষণা, ইলেকট্রনিক্স খাতে কর ছাড়" },
+            { date: "২০২৬-০১-২০", title: "শীতকালীন ফ্যাশন সপ্তাহ", type: "event", impact: "medium", description: "ফ্যাশন বিক্রয় ৪৫% বেড়েছে" }
+        ];
+        
+        // Inventory Data
+        const inventoryData = {
+            "ঢাকা": { electronics: 78, fashion: 82, food: 65, home: 71, agriculture: 45, pharma: 55, beauty: 68, sports: 52 },
+            "চট্টগ্রাম": { electronics: 72, fashion: 68, food: 58, home: 64, agriculture: 52, pharma: 48, beauty: 55, sports: 45 }
+        };
+        
+        // Supply Chain Data
+        const supplyChainData = {
+            "ঢাকা": { leadTime: "২-৩ দিন", reliability: 94, cost: "৳১২/ইউনিট", warehouse: "৩টি", deliverySuccess: 96, partnerCount: 45 },
+            "চট্টগ্রাম": { leadTime: "৩-৪ দিন", reliability: 88, cost: "৳১৫/ইউনিট", warehouse: "২টি", deliverySuccess: 92, partnerCount: 28 },
+            "রাজশাহী": { leadTime: "২-৪ দিন", reliability: 85, cost: "৳১৪/ইউনিট", warehouse: "১টি", deliverySuccess: 88, partnerCount: 18 }
+        };
+        
+        // Trending Products
+        const trendingProducts = [
+            { name: "স্মার্টফোন", category: "electronics", growth: 45, volume: "১,২৫০টি/দিন", revenue: "২.৮কোটি", trend: "up" },
+            { name: "ই-বাইক", category: "electronics", growth: 78, volume: "৪৫০টি/দিন", revenue: "১.২কোটি", trend: "up" },
+            { name: "জামদানি শাড়ি", category: "fashion", growth: 62, volume: "৮০০টি/দিন", revenue: "০.৯কোটি", trend: "up" },
+            { name: "জৈব সবজি", category: "food", growth: 89, volume: "২,৫০০কেজি/দিন", revenue: "০.৭কোটি", trend: "up" },
+            { name: "সোলার প্যানেল", category: "electronics", growth: 112, volume: "১৮০টি/দিন", revenue: "১.৫কোটি", trend: "up" },
+            { name: "এয়ার কন্ডিশনার", category: "home", growth: 56, volume: "৩২০টি/দিন", revenue: "২.১কোটি", trend: "up" },
+            { name: "স্কিন কেয়ার", category: "beauty", growth: 72, volume: "৪৫০টি/দিন", revenue: "০.৫কোটি", trend: "up" },
+            { name: "প্রিমিয়াম চা", category: "food", growth: 48, volume: "৮৫০প্যাকেট/দিন", revenue: "০.৩কোটি", trend: "up" }
+        ];
+        
+        const productNames = {
+            electronics: "ইলেকট্রনিক্স", fashion: "ফ্যাশন", food: "খাদ্য", home: "হোম অ্যাপ্লায়েন্স", 
+            agriculture: "কৃষি", pharma: "ফার্মাসিউটিক্যালস", beauty: "বিউটি কেয়ার", sports: "স্পোর্টস"
+        };
+        
+        // Global Variables
+        let map, markers = [], heatLayer, currentView = "division", currentDivision = null, currentDistrict = null;
+        let currentProductFilter = "all";
+        let chartInstances = {};
+
+        // Comprehensive District Coordinates (FIXED MAP FOR BANGLADESH)
+        const districtCoords = {
+            "ঢাকা": [23.8103, 90.4125], "গাজীপুর": [24.0023, 90.4264], "নারায়ণগঞ্জ": [23.6238, 90.5000], "টাঙ্গাইল": [24.2513, 89.9167], 
+            "কিশোরগঞ্জ": [24.4449, 90.7766], "মানিকগঞ্জ": [23.8644, 90.0047], "মুন্সীগঞ্জ": [23.5422, 90.5305], "নরসিংদী": [23.9197, 90.7177], 
+            "ফরিদপুর": [23.6071, 89.8429], "মাদারীপুর": [23.1641, 90.1896], "শরীয়তপুর": [23.2423, 90.4348], "রাজবাড়ী": [23.7574, 89.6444], "গোপালগঞ্জ": [23.0050, 89.8267],
+            "চট্টগ্রাম": [22.3569, 91.7832], "কক্সবাজার": [21.4272, 92.0058], "রাঙ্গামাটি": [22.7324, 92.2985], "বান্দরবান": [22.1953, 92.2184], 
+            "খাগড়াছড়ি": [23.1192, 91.9841], "কুমিল্লা": [23.4607, 91.1809], "ফেনী": [23.0159, 91.3976], "ব্রাহ্মণবাড়িয়া": [23.9571, 91.1119], 
+            "লক্ষ্মীপুর": [22.9425, 90.8411], "নোয়াখালী": [22.8696, 91.0994], "চাঁদপুর": [23.2321, 90.6631],
+            "রাজশাহী": [24.3745, 88.6042], "বগুড়া": [24.8481, 89.3730], "জয়পুরহাট": [25.0947, 89.0209], "নওগাঁ": [24.7936, 88.9318], 
+            "নাটোর": [24.4202, 88.9803], "চাঁপাইনবাবগঞ্জ": [24.5965, 88.2753], "পাবনা": [24.0063, 89.2493], "সিরাজগঞ্জ": [24.4533, 89.7083],
+            "খুলনা": [22.8456, 89.5403], "যশোর": [23.1664, 89.2115], "সাতক্ষীরা": [22.7185, 89.0705], "বাগেরহাট": [22.6516, 89.7859], 
+            "কুষ্টিয়া": [23.9013, 89.1204], "মেহেরপুর": [23.7622, 88.6318], "চুয়াডাঙ্গা": [23.6401, 88.8522], "ঝিনাইদহ": [23.5448, 89.1726], 
+            "মাগুরা": [23.4873, 89.4199], "নড়াইল": [23.1725, 89.5126],
+            "বরিশাল": [22.7010, 90.3535], "পটুয়াখালী": [22.3542, 90.3349], "ভোলা": [22.6859, 90.6443], "পিরোজপুর": [22.5841, 89.9720], 
+            "ঝালকাঠি": [22.6422, 90.1989], "বরগুনা": [22.1591, 90.1263],
+            "সিলেট": [24.8949, 91.8687], "মৌলভীবাজার": [24.4829, 91.7705], "হবিগঞ্জ": [24.3749, 91.4155], "সুনামগঞ্জ": [25.0662, 91.3992],
+            "রংপুর": [25.7439, 89.2752], "দিনাজপুর": [25.6217, 88.6354], "কুড়িগ্রাম": [25.8054, 89.6361], "গাইবান্ধা": [25.3287, 89.5280], 
+            "লালমনিরহাট": [25.9129, 89.4426], "নীলফামারী": [25.9317, 88.8560], "পঞ্চগড়": [26.3411, 88.5541], "ঠাকুরগাঁও": [26.0337, 88.4611],
+            "ময়মনসিংহ": [24.7471, 90.4203], "জামালপুর": [24.9197, 89.9454], "শেরপুর": [25.0205, 90.0152], "নেত্রকোণা": [24.8709, 90.7275]
+        };
+
+        // ============================================
+        // MAP INITIALIZATION
+        // ============================================
+        function initMap() {
+            map = L.map('map').setView([23.6850, 90.3563], 7.2);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© OpenStreetMap contributors',
+                subdomains: 'abcd',
+                maxZoom: 10
+            }).addTo(map);
+            
+            // Heatmap data
+            const heatData = Object.keys(divisions).map(d => [divisions[d].lat, divisions[d].lng, divisions[d].revenue / 500]);
+            heatLayer = L.heatLayer(heatData, { radius: 35, blur: 20, maxZoom: 9, minOpacity: 0.3 });
+            
+            if (document.getElementById('heatToggle').checked) {
+                heatLayer.addTo(map);
+            }
+            
+            addDivisionMarkers();
+        }
+
+        function toggleHeatmap(show) {
+            if (!heatLayer || !map) return;
+            if (show) {
+                heatLayer.addTo(map);
+            } else {
+                map.removeLayer(heatLayer);
+            }
+        }
+        
+        function addDivisionMarkers() {
+            if (markers.length) markers.forEach(m => map.removeLayer(m.marker));
+            markers = [];
+            Object.keys(divisions).forEach(div => {
+                const data = divisions[div];
+                let color = data.status === 'good' ? '#10b981' : (data.status === 'warning' ? '#f59e0b' : '#ef4444');
+                
+                // Use a combination of circleMarker for prominence and divIcon for the label
+                const marker = L.circleMarker([data.lat, data.lng], {
+                    radius: 15,
+                    fillColor: color,
+                    color: '#ffffff',
+                    weight: 3,
+                    fillOpacity: 0.9,
+                    className: 'clickable-marker'
+                }).addTo(map);
+
+                marker.bindTooltip(div, { permanent: true, direction: 'top', className: 'marker-label-tooltip' });
+
+                marker.bindPopup(`
+                    <div style="font-family: inherit; min-width: 200px;">
+                        <strong style="font-size: 1rem;">${div} বিভাগ</strong><br>
+                        <i class="fas fa-chart-line"></i> রাজস্ব: ৳${data.revenue.toLocaleString()} কোটি<br>
+                        <i class="fas fa-chart-line"></i> বৃদ্ধি: ↑${data.growth}%<br>
+                        <i class="fas fa-chart-pie"></i> বাজার শেয়ার: ${data.marketShare}%<br>
+                        <i class="fas fa-users"></i> জনসংখ্যা: ${(data.population/10000000).toFixed(1)} কোটি<br>
+                        <i class="fas fa-globe"></i> অনলাইন পেনিট্রেশন: ${data.onlinePenetration}%<br>
+                        <span style="font-size: 0.7rem; margin-top: 5px; display: block;">🔍 ক্লিক করুন বিস্তারিত দেখতে</span>
+                    </div>
+                `);
+                
+                marker.on('click', () => selectDivision(div));
+                markers.push({ marker, type: 'division', id: div });
+            });
+        }
+        
+        function showDistrictsForDivision(division) {
+            markers.forEach(m => map.removeLayer(m.marker));
+            markers = [];
+            const divData = divisions[division];
+            divData.districts.forEach(district => {
+                const distData = districtData[district] || { revenue: 150 + Math.random() * 400, growth: 12 + Math.random() * 18, status: "good" };
+                // Use fixed coordinates if available, otherwise fallback to approximate area
+                const coords = districtCoords[district] || [divData.lat + (Math.random() - 0.5) * 0.5, divData.lng + (Math.random() - 0.5) * 0.5];
+                
+                const marker = L.circleMarker(coords, {
+                    radius: 8,
+                    fillColor: '#F42A41',
+                    color: '#ffffff',
+                    weight: 2,
+                    fillOpacity: 0.9,
+                    className: 'clickable-marker'
+                }).addTo(map);
+
+                marker.bindTooltip(district, { direction: 'top' });
+
+                marker.bindPopup(`
+                    <strong>${district}</strong><br>
+                    রাজস্ব: ৳${distData.revenue} কোটি<br>
+                    বৃদ্ধি: ↑${distData.growth}%
+                `);
+                
+                marker.on('click', () => selectDistrict(district, division));
+                markers.push({ marker, type: 'district', id: district });
+            });
+            
+            // Re-add the division marker so both are visible
+            const divMarker = L.circleMarker([divData.lat, divData.lng], {
+                radius: 12,
+                fillColor: '#006A4E',
+                color: '#ffffff',
+                weight: 3,
+                fillOpacity: 0.7
+            }).addTo(map);
+            divMarker.bindTooltip(division + " সদর", { permanent: false, direction: 'top' });
+            markers.push({ marker: divMarker, type: 'division_center', id: division });
+
+            map.setView([divData.lat, divData.lng], 8.5);
+        }
+        
+        // ============================================
+        // SELECTION HANDLERS
+        // ============================================
+        function selectDivision(division) {
+            currentView = "district";
+            currentDivision = division;
+            currentDistrict = null;
+            document.getElementById('breadcrumbText').innerHTML = division;
+            document.getElementById('selectedName').innerHTML = "জেলা নির্বাচন করুন";
+            document.getElementById('mapControls').style.display = 'flex';
+            document.getElementById('backBtn').style.display = 'flex';
+            showDivisionDetails(division);
+            showDistrictsForDivision(division);
+            
+            // Highlight in left panel
+            document.querySelectorAll('.region-item').forEach(el => {
+                if (el.innerText.includes(division)) {
+                    el.classList.add('selection-highlight');
+                    setTimeout(() => el.classList.remove('selection-highlight'), 1000);
+                }
+            });
+        }
+        
+        function selectDistrict(district, division) {
+            currentDistrict = district;
+            document.getElementById('selectedName').innerHTML = district;
+            document.getElementById('mapControls').style.display = 'flex';
+            document.getElementById('backBtn').style.display = 'flex';
+            showDistrictDetails(district);
+            
+            // Highlight
+            document.getElementById('selectedName').classList.add('selection-highlight');
+            setTimeout(() => document.getElementById('selectedName').classList.remove('selection-highlight'), 500);
+        }
+        
+        function goBack() {
+            if (currentDistrict) {
+                selectDivision(currentDivision);
+            } else if (currentDivision) {
+                resetMap();
+            }
+        }
+
+        function resetMap() {
+            currentView = "division";
+            currentDivision = null;
+            currentDistrict = null;
+            document.getElementById('breadcrumbText').innerHTML = "বাংলাদেশ";
+            document.getElementById('selectedName').innerHTML = "এলাকা নির্বাচন করুন";
+            document.getElementById('mapControls').style.display = 'none';
+            document.getElementById('backBtn').style.display = 'none';
+            addDivisionMarkers();
+            map.setView([23.6850, 90.3563], 7.2);
+            
+            // Sync sidebar and right panel stats
+            updateGlobalStats();
+            showAllDivisionSummary();
+        }
+        
+        // ============================================
+        // DISPLAY FUNCTIONS
+        // ============================================
+        function showNationalOverview() {
+            document.querySelector('.detail-tab[data-tab="overview"]').click();
+            if (currentDivision) selectDivision(currentDivision);
+            else showAllDivisionSummary();
+        }
+        
+        function showProductPerformance() {
+            document.querySelector('.detail-tab[data-tab="products"]').click();
+        }
+        
+        function showAllDivisionSummary() {
+            const totalRevenue = Object.values(divisions).reduce((sum, d) => sum + d.revenue, 0);
+            const totalPopulation = Object.values(divisions).reduce((sum, d) => sum + d.population, 0);
+            const avgGrowth = Object.values(divisions).reduce((sum, d) => sum + d.growth, 0) / 8;
+            
+            const html = `
+                <div class="tab-content active" id="overviewContent">
+                    <div class="info-card">
+                        <strong><i class="fas fa-chart-line"></i> বাংলাদেশ জাতীয় সারাংশ</strong><br>
+                        <div style="display: grid; grid-template-columns: repeat(2,1fr); gap: 1rem; margin-top: 1rem;">
+                            <div><small>মোট রাজস্ব</small><br><strong>৳${totalRevenue.toLocaleString()} কোটি</strong></div>
+                            <div><small>গড় প্রবৃদ্ধি</small><br><strong>↑${avgGrowth.toFixed(1)}%</strong></div>
+                            <div><small>মোট জনসংখ্যা</small><br><strong>${(totalPopulation/10000000).toFixed(1)} কোটি</strong></div>
+                            <div><small>সক্রিয় জেলা</small><br><strong>৬৪টি</strong></div>
+                        </div>
+                    </div>
+                    <canvas id="nationalChart" style="height: 250px; margin-bottom: 1rem;"></canvas>
+                    <div class="info-card">
+                        <strong><i class="fas fa-chart-pie"></i> বিভাগীয় বাজার শেয়ার</strong>
+                        <canvas id="marketShareChart" style="height: 200px; margin-top: 1rem;"></canvas>
+                    </div>
+                </div>
+                <div id="productsContent" class="tab-content"><canvas id="nationalProductsChart" style="height: 300px;"></canvas></div>
+                <div id="productTimelineContent" class="tab-content"><canvas id="productTimelineChart" style="height: 300px;"></canvas><div id="timelineLegend"></div></div>
+                <div id="bestWorstContent" class="tab-content">${generateBestWorstHtml()}</div>
+                <div id="competitorsContent" class="tab-content">${generateNationalCompetitorsHtml()}</div>
+                <div id="inventoryContent" class="tab-content"><div class="info-card">জাতীয় ইনভেন্টরি স্তর</div><canvas id="nationalInventoryChart" style="height: 300px;"></canvas></div>
+                <div id="supplychainContent" class="tab-content"><canvas id="supplyChainComparisonChart" style="height: 250px;"></canvas></div>
+                <div id="timelineContent" class="tab-content">${generateTimelineHtml(timelineEvents)}</div>
+                <div id="forecastContent" class="tab-content"><canvas id="nationalForecastChart" style="height: 250px;"></canvas><div class="info-card" style="margin-top:1rem;"><strong>📈 আগামী ৬ মাসের পূর্বাভাস</strong><br>প্রত্যাশিত রাজস্ব: ৳${Math.round(totalRevenue * 1.12)} কোটি<br>প্রত্যাশিত বৃদ্ধি: ১২%</div></div>
+                ${generateExtendedTabContents("National")}
+            `;
+            document.getElementById('regionDetailsContent').innerHTML = html;
+            setTimeout(() => {
+                createNationalChart();
+                createMarketShareChart();
+                createNationalProductsChart();
+                createProductTimelineChart();
+                createNationalInventoryChart();
+                createSupplyChainComparisonChart();
+                createNationalForecastChart(totalRevenue);
+            }, 100);
+        }
+
+        function generateExtendedTabContents(scope) {
+            const tabs = [
+                { 
+                    id: 'disasterImpact', icon: 'fa-cloud-showers-heavy', title: 'Disaster Impact', 
+                    content: `
+                        <div class="info-card" style="border-left-color: #ef4444;">
+                            <strong>⚠️ ঝুঁকিপূর্ণ এলাকা বিশ্লেষণ (${scope})</strong><br>
+                            • বন্যার ঝুঁকি: মাঝারি (৩৫%)<br>
+                            • ঘূর্ণিঝড় প্রবণতা: নিম্ন<br>
+                            • সরবরাহ বিঘ্নিত হওয়ার আশঙ্কা: ১০-১২ মার্চ
+                        </div>
+                        <div class="metric-box" style="margin-top: 1rem;">
+                            <small>সম্ভাব্য রাজস্ব ক্ষতি</small><br>
+                            <strong style="color: #ef4444;">৳৪.৫ কোটি</strong>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'aiForecast', icon: 'fa-robot', title: 'AI Forecast', 
+                    content: `
+                        <div class="info-card">
+                            <strong>🤖 ডিপ লার্নিং প্রেডিকশন</strong><br>
+                            • আত্মবিশ্বাস সূচক (Confidence): ৯৪.২%<br>
+                            • পরবর্তী ৩ মাসে প্রবৃদ্ধি: ↑১২.৮%<br>
+                            • প্রস্তাবিত ইনভেন্টরি বৃদ্ধি: ১৫% (ইলেকট্রনিক্স)
+                        </div>
+                        <canvas id="aiForecastChartStub" style="height: 100px; margin-top: 10px;"></canvas>
+                    `
+                },
+                { 
+                    id: 'priceMonitor', icon: 'fa-tags', title: 'Price Monitor', 
+                    content: `
+                        <div class="competitor-card">
+                            <div><strong>আমাদের গড় মূল্য</strong><br><small>৳১,৪৫০</small></div>
+                            <div class="trend-up">বাজারের চেয়ে ৫% কম</div>
+                        </div>
+                        <div class="competitor-card">
+                            <div><strong>প্রতিযোগীদের গড় মূল্য</strong><br><small>৳১,৫২০</small></div>
+                            <div class="trend-down">↑৩.২% বৃদ্ধি পেয়েছে</div>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'customerSegments', icon: 'fa-users-viewfinder', title: 'Customer Segments', 
+                    content: `
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div class="metric-box"><strong>ভিআইপি</strong><br>১৮%</div>
+                            <div class="metric-box"><strong>নিয়মিত</strong><br>৪৫%</div>
+                            <div class="metric-box"><strong>নতুন</strong><br>২২%</div>
+                            <div class="metric-box"><strong>ঝুঁকিপূর্ণ</strong><br>১৫%</div>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'routeOptimization', icon: 'fa-route', title: 'Route Optimization', 
+                    content: `
+                        <div class="info-card">
+                            <strong>🚚 লজিস্টিক রুট স্ট্যাটাস</strong><br>
+                            • অপ্টিমাইজড রুট সংখ্যা: ৪২টি<br>
+                            • জ্বালানি সাশ্রয়: ১২.৫%<br>
+                            • গড় ডেলিভারি সময় হ্রাস: ১৮ মিনিট
+                        </div>
+                    `
+                },
+                { 
+                    id: 'storeLocator', icon: 'fa-store', title: 'Store Locator', 
+                    content: `
+                        <div class="product-performance-item"><span>মিরপুর আউটলেট</span><span class="trend-up">সক্রিয়</span></div>
+                        <div class="product-performance-item"><span>উত্তরা ব্রাঞ্চ</span><span class="trend-up">সক্রিয়</span></div>
+                        <div class="product-performance-item"><span>ধানমন্ডি পয়েন্ট</span><span class="trend-down">রক্ষণাবেক্ষণ</span></div>
+                    `
+                },
+                { 
+                    id: 'profitability', icon: 'fa-money-bill-trend-up', title: 'Profitability', 
+                    content: `
+                        <div class="info-card">
+                            <strong>💰 নিট মুনাফা বিশ্লেষণ</strong><br>
+                            • গ্রস মার্জিন: ২৮.৫%<br>
+                            • অপারেটিং খরচ: ১২.২%<br>
+                            • নিট মুনাফা: ১৬.৩%
+                        </div>
+                    `
+                },
+                { 
+                    id: 'inventoryOptimizer', icon: 'fa-boxes-stacked', title: 'Inventory Optimizer', 
+                    content: `
+                        <div class="info-card" style="border-left-color: #f59e0b;">
+                            <strong>📦 স্টক অপ্টিমাইজেশন অ্যালার্ট</strong><br>
+                            • অতিরিক্ত স্টক: ১৫টি পণ্য<br>
+                            • পুনঃঅর্ডার লেভেল: ৮টি পণ্য<br>
+                            • ডেড স্টক ভ্যালু: ৳২.১ লাখ
+                        </div>
+                    `
+                },
+                { 
+                    id: 'supplierScorecard', icon: 'fa-clipboard-check', title: 'Supplier Scorecard', 
+                    content: `
+                        <div class="competitor-card">
+                            <div><strong>এবিসি লজিস্টিকস</strong><br><small>মান: ৪.৮/৫.০</small></div>
+                            <div class="trend-up">সেরা</div>
+                        </div>
+                        <div class="competitor-card">
+                            <div><strong>দেশি সাপ্লাই</strong><br><small>মান: ৩.৫/৫.০</small></div>
+                            <div class="trend-down">উন্নতি প্রয়োজন</div>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'smartAlerts', icon: 'fa-bell', title: 'Smart Alerts', 
+                    content: `
+                        <div class="timeline-item">
+                            <div class="timeline-badge badge-regulatory"><i class="fas fa-exclamation-circle"></i></div>
+                            <div><strong>স্টক আউট সতর্কতা</strong><br><small>ইলেকট্রনিক্স ক্যাটাগরিতে পণ্য শেষ হচ্ছে</small></div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="timeline-badge badge-business"><i class="fas fa-check-circle"></i></div>
+                            <div><strong>লক্ষ্যমাত্রা পূরণ</strong><br><small>ঢাকা বিভাগে রাজস্ব লক্ষ্যমাত্রা অর্জিত</small></div>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'reportGenerator', icon: 'fa-file-pdf', title: 'Report Generator', 
+                    content: `
+                        <div style="text-align: center; padding: 1rem;">
+                            <button class="product-btn active" style="width: 100%; margin-bottom: 10px;">
+                                <i class="fas fa-download"></i> মার্চ ২০২৬ মাসিক রিপোর্ট
+                            </button>
+                            <button class="product-btn" style="width: 100%;">
+                                <i class="fas fa-file-excel"></i> কাস্টম এক্সেল এক্সপোর্ট
+                            </button>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'apiMarketplace', icon: 'fa-plug', title: 'API Marketplace', 
+                    content: `
+                        <div class="info-card">
+                            <strong>🔌 এপিআই সংযোগ স্ট্যাটাস</strong><br>
+                            • সেলস এপিআই: <span style="color: #10b981;">সক্রিয়</span><br>
+                            • ইনভেন্টরি এপিআই: <span style="color: #10b981;">সক্রিয়</span><br>
+                            • গেটওয়ে স্ট্যাটাস: ৯৯.৯% আপটাইম
+                        </div>
+                    `
+                },
+                { 
+                    id: 'sentimentAnalysis', icon: 'fa-face-smile', title: 'Sentiment Analysis', 
+                    content: `
+                        <div style="display: flex; gap: 10px; margin-bottom: 1rem;">
+                            <div class="metric-box" style="flex: 1;">😊 পজিটিভ<br>৬৮%</div>
+                            <div class="metric-box" style="flex: 1;">😐 নিউট্রাল<br>২২%</div>
+                            <div class="metric-box" style="flex: 1;">☹️ নেগেটিভ<br>১০%</div>
+                        </div>
+                        <small>এনপিএস স্কোর (NPS): <strong>৫৮</strong></small>
+                    `
+                },
+                { 
+                    id: 'carbonTracker', icon: 'fa-leaf', title: 'Carbon Tracker', 
+                    content: `
+                        <div class="info-card" style="border-left-color: #10b981;">
+                            <strong>🌱 পরিবেশগত প্রভাব</strong><br>
+                            • কার্বন নিঃসরণ হ্রাস: ১২ টন/মাস<br>
+                            • নবায়নযোগ্য শক্তি ব্যবহার: ১৫%<br>
+                            • রিসাইকেলযোগ্য প্যাকেজিং: ৪৫%
+                        </div>
+                    `
+                },
+                { 
+                    id: 'economicImpact', icon: 'fa-earth-asia', title: 'Economic Impact', 
+                    content: `
+                        <div class="info-card">
+                            <strong>📉 অর্থনৈতিক প্রভাব বিশ্লেষণ</strong><br>
+                            • জিডিপিতে অবদান: ০.০৫%<br>
+                            • স্থানীয় কর্মসংস্থান: ৪৫০ জন<br>
+                            • ট্যাক্স পরিশোধ: ৳১২.৫ কোটি
+                        </div>
+                    `
+                },
+                { 
+                    id: 'leaderboards', icon: 'fa-ranking-star', title: 'Leaderboards', 
+                    content: `
+                        <div class="product-performance-item"><span>১. ঢাকা সিটি জোন</span><span class="rank-1">৳২৮ কোটি</span></div>
+                        <div class="product-performance-item"><span>২. চট্টগ্রাম পোর্ট এরিয়া</span><span class="rank-2">৳২২ কোটি</span></div>
+                        <div class="product-performance-item"><span>৩. রাজশাহী সদর</span><span class="rank-3">৳১৮ কোটি</span></div>
+                    `
+                },
+                { 
+                    id: 'dataStorytelling', icon: 'fa-book-open', title: 'Data Storytelling', 
+                    content: `
+                        <div class="info-card">
+                            <strong>📖 ডেটার গল্প: সিলেটে সৌন্দর্যের জয়জয়কার</strong><br>
+                            <p style="font-size: 0.8rem; line-height: 1.4; margin-top: 5px;">
+                                গত ৩ মাসে সিলেট বিভাগে বিউটি কেয়ার পণ্যের চাহিদা অস্বাভাবিক হারে বেড়েছে। বিশেষ করে প্রবাসীদের আগমনে প্রমিয়াম স্কিন কেয়ার সেগমেন্টে ৪৫% প্রবৃদ্ধি দেখা যাচ্ছে...
+                            </p>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'rbac', icon: 'fa-user-shield', title: 'RBAC', 
+                    content: `
+                        <table style="width: 100%; font-size: 0.75rem; border-collapse: collapse;">
+                            <tr style="border-bottom: 1px solid #ddd;">
+                                <th style="text-align: left; padding: 5px;">ইউজার</th>
+                                <th style="text-align: right; padding: 5px;">রোল</th>
+                            </tr>
+                            <tr><td style="padding: 5px;">আজাজ আহমেদ</td><td style="text-align: right; padding: 5px;">অ্যাডমিন</td></tr>
+                            <tr><td style="padding: 5px;">সেলস ম্যানেজার</td><td style="text-align: right; padding: 5px;">এডিটর</td></tr>
+                        </table>
+                    `
+                },
+                { 
+                    id: 'complianceDashboard', icon: 'fa-shield-check', title: 'Compliance', 
+                    content: `
+                        <div class="info-card">
+                            <strong>✅ কমপ্লায়েন্স স্ট্যাটাস</strong><br>
+                            • আইএসও সনদ: বৈধ<br>
+                            • ট্রেড লাইসেন্স: নবায়িত<br>
+                            • ভ্যাট কমপ্লায়েন্স: ১০০%
+                        </div>
+                    `
+                },
+                { 
+                    id: 'networkGraph', icon: 'fa-diagram-project', title: 'Network Graph', 
+                    content: `
+                        <div style="height: 150px; background: rgba(0,0,0,0.05); border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(0,0,0,0.1);">
+                            <div style="text-align: center; opacity: 0.5;">
+                                <i class="fas fa-project-diagram" style="font-size: 2rem;"></i><br>
+                                <small>ইন্টারেক্টিভ নোড গ্রাফ লোড হচ্ছে...</small>
+                            </div>
+                        </div>
+                    `
+                },
+                { 
+                    id: 'threeDView', icon: 'fa-cube', title: '3D View', 
+                    content: `
+                        <div style="height: 150px; background: #000; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                            <div style="text-align: center; color: #10b981;">
+                                <i class="fas fa-cube fa-spin" style="font-size: 2.5rem;"></i><br>
+                                <small style="color: white; margin-top: 5px; display: block;">3D ম্যাপ জেনারেট হচ্ছে...</small>
+                            </div>
+                        </div>
+                    `
+                }
+            ];
+
+            return tabs.map(tab => `
+                <div id="${tab.id}Content" class="tab-content">
+                    <div class="info-card">
+                        <strong style="font-size: 1.1rem;"><i class="fas ${tab.icon}"></i> ${tab.title} (${scope})</strong>
+                        <div style="margin-top: 1rem;">
+                            ${tab.content}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function generateBestWorstHtml() {
+            let bestHtml = '', worstHtml = '';
+            Object.keys(productPerformance).forEach(cat => {
+                const data = productPerformance[cat];
+                data.bestSellers.forEach(p => {
+                    bestHtml += `<div class="product-performance-item"><span><i class="fas fa-star" style="color: #fbbf24;"></i> ${p}</span><span class="trend-up">${Math.floor(Math.random() * 50 + 20)}% বৃদ্ধি</span></div>`;
+                });
+                data.worstSellers.forEach(p => {
+                    worstHtml += `<div class="product-performance-item"><span><i class="fas fa-arrow-down" style="color: #ef4444;"></i> ${p}</span><span class="trend-down">${Math.floor(Math.random() * 30 + 5)}% কমেছে</span></div>`;
+                });
+            });
+            return `
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="info-card"><strong><i class="fas fa-crown" style="color: #fbbf24;"></i> সেরা বিক্রি হওয়া পণ্য</strong><div style="margin-top: 0.8rem;">${bestHtml.slice(0, 500)}</div></div>
+                    <div class="info-card"><strong><i class="fas fa-exclamation-triangle" style="color: #ef4444;"></i> কম বিক্রি হওয়া পণ্য</strong><div style="margin-top: 0.8rem;">${worstHtml.slice(0, 500)}</div></div>
+                </div>
+                <div class="info-card" style="margin-top: 1rem;">
+                    <strong><i class="fas fa-chart-line"></i> পণ্য বিক্রয় বিশ্লেষণ</strong>
+                    <canvas id="salesComparisonChart" style="height: 250px; margin-top: 1rem;"></canvas>
+                </div>
+            `;
+        }
+        
+        function generateNationalCompetitorsHtml() {
+            const topCompetitors = [
+                { name: "Daraz Bangladesh", share: 32, growth: 15 },
+                { name: "Pickaboo", share: 18, growth: 12 },
+                { name: "Chaldal", share: 12, growth: 28 },
+                { name: "PriyoShop", share: 8, growth: 45 },
+                { name: "Local Marts", share: 15, growth: 10 }
+            ];
+            return `
+                <div class="info-card"><strong>🏢 শীর্ষ জাতীয় প্রতিযোগী</strong><div class="stock-level" style="margin-top: 1rem;"></div></div>
+                ${topCompetitors.map(c => `<div class="competitor-card"><div><strong>${c.name}</strong></div><div><span class="trend-up">${c.share}% মার্কেট শেয়ার</span><br><small>↑${c.growth}% বৃদ্ধি</small></div></div>`).join('')}
+                <canvas id="competitorShareChart" style="height: 200px; margin-top: 1rem;"></canvas>
+            `;
+        }
+        
+        function generateTimelineHtml(events) {
+            return events.map(e => `
+                <div class="timeline-item">
+                    <div class="timeline-date">${moment(e.date).format('DD MMM YYYY')}</div>
+                    <div><strong>${e.title}</strong><br><small>${e.description}</small><br><span style="font-size:0.7rem; color:#f59e0b;">${e.type} | প্রভাব: ${e.impact}</span></div>
+                </div>
+            `).join('');
+        }
+        
+        function showDivisionDetails(division) {
+            const data = divisions[division];
+            const competitors = competitorsData[division] || competitorsData["ঢাকা"];
+            const inventory = inventoryData[division] || inventoryData["ঢাকা"];
+            const supplyChain = supplyChainData[division] || supplyChainData["ঢাকা"];
+            
+            const html = `
+                <div id="overviewContent" class="tab-content active">
+                    <div class="info-card">
+                        <strong><i class="fas fa-chart-line"></i> ${division} বিভাগের সারাংশ</strong>
+                        <div style="display: grid; grid-template-columns: repeat(2,1fr); gap: 0.8rem; margin-top: 0.8rem;">
+                            <div><small>মোট রাজস্ব</small><br><strong>৳${data.revenue.toLocaleString()} কোটি</strong><br><span class="trend-up">↑${data.growth}%</span></div>
+                            <div><small>বাজার শেয়ার</small><br><strong>${data.marketShare}%</strong></div>
+                            <div><small>মোট জেলা</small><br><strong>${data.districts.length}টি</strong></div>
+                            <div><small>জনসংখ্যা</small><br><strong>${(data.population/10000000).toFixed(1)} কোটি</strong></div>
+                            <div><small>অনলাইন পেনিট্রেশন</small><br><strong>${data.onlinePenetration}%</strong></div>
+                            <div><small>গ্রাহক সন্তুষ্টি</small><br><strong>${85 + Math.floor(Math.random() * 10)}%</strong></div>
+                        </div>
+                    </div>
+                    <canvas id="divisionRevenueChart" style="height: 200px; margin-bottom: 1rem;"></canvas>
+                    <div class="info-card"><strong>🏢 শীর্ষ প্রতিযোগী</strong><br>${competitors.slice(0, 3).map(c => `${c.name}: ${c.marketShare}% মার্কেট শেয়ার`).join('<br>')}</div>
+                </div>
+                <div id="productsContent" class="tab-content"><canvas id="divisionProductsChart" style="height: 250px;"></canvas></div>
+                <div id="productTimelineContent" class="tab-content"><canvas id="divisionProductTimelineChart" style="height: 250px;"></canvas><div>${generateProductTimelineText()}</div></div>
+                <div id="bestWorstContent" class="tab-content">${generateDivisionBestWorst(division)}</div>
+                <div id="competitorsContent" class="tab-content">${competitors.map(c => `<div class="competitor-card"><div><strong>${c.name}</strong><br><small>${c.strength}</small></div><div><span class="trend-up">${c.marketShare}%</span><br><small>↑${c.growth}%</small></div></div>`).join('')}</div>
+                <div id="inventoryContent" class="tab-content">${Object.entries(inventory).map(([k,v]) => `<div><div style="display:flex; justify-content:space-between"><span>${productNames[k]}</span><span>${v}%</span></div><div class="stock-level"><div class="stock-fill" style="width:${v}%; background:#006A4E;"></div></div></div>`).join('')}</div>
+                <div id="supplychainContent" class="tab-content"><div class="info-card"><i class="fas fa-truck"></i> লিড টাইম: ${supplyChain.leadTime}<br><i class="fas fa-chart-line"></i> নির্ভরযোগ্যতা: ${supplyChain.reliability}%<br><i class="fas fa-dollar-sign"></i> খরচ: ${supplyChain.cost}<br><i class="fas fa-warehouse"></i> গুদাম: ${supplyChain.warehouse}<br><i class="fas fa-check-circle"></i> ডেলিভারি সাফল্য: ${supplyChain.deliverySuccess}%<br><i class="fas fa-handshake"></i> অংশীদার: ${supplyChain.partnerCount}টি</div><canvas id="supplyChainChart" style="height: 150px; margin-top: 1rem;"></canvas></div>
+                <div id="timelineContent" class="tab-content">${generateTimelineHtml(timelineEvents.slice(0, 6))}</div>
+                <div id="forecastContent" class="tab-content"><canvas id="divisionForecastChart" style="height: 200px;"></canvas><div class="info-card" style="margin-top:1rem;"><strong>📈 পূর্বাভাস</strong><br>প্রত্যাশিত রাজস্ব: ৳${Math.round(data.revenue * 1.11)} কোটি<br>প্রত্যাশিত বৃদ্ধি: ১১%</div></div>
+                ${generateExtendedTabContents(division)}
+            `;
+            document.getElementById('regionDetailsContent').innerHTML = html;
+            setTimeout(() => {
+                createDivisionRevenueChart(data);
+                createDivisionProductsChart(division);
+                createDivisionProductTimelineChart(division);
+                createSupplyChainChart();
+                createDivisionForecastChart(data.revenue);
+            }, 100);
+        }
+        
+        function generateDivisionBestWorst(division) {
+            return `
+                <div class="info-card"><strong><i class="fas fa-crown"></i> ${division} বিভাগের সেরা পণ্য</strong><div>${productCategories.slice(0, 4).map(c => `<div class="product-performance-item"><span>${c.name}</span><span class="trend-up">↑${Math.floor(Math.random() * 40 + 20)}%</span></div>`).join('')}</div></div>
+                <div class="info-card" style="margin-top:0.8rem;"><strong><i class="fas fa-exclamation-triangle"></i> উন্নতির প্রয়োজন</strong><div>${productCategories.slice(4).map(c => `<div class="product-performance-item"><span>${c.name}</span><span class="trend-down">↓${Math.floor(Math.random() * 15 + 5)}%</span></div>`).join('')}</div></div>
+            `;
+        }
+        
+        function generateProductTimelineText() {
+            return `<div class="info-card" style="margin-top:0.8rem;"><strong>📊 পণ্য টাইমলাইন বিশ্লেষণ</strong><br>• ইলেকট্রনিক্স: জানুয়ারি থেকে এপ্রিল পর্যন্ত ২৮% বৃদ্ধি<br>• ফ্যাশন: শীতকালীন মৌসুমে ৪৫% বিক্রয় বেড়েছে<br>• খাদ্য পণ্য: রমজান মাসে ৬০% চাহিদা বৃদ্ধি<br>• হোম অ্যাপ্লায়েন্স: গ্রীষ্মকালে ৩৫% বিক্রয় বৃদ্ধি</div>`;
+        }
+        
+        function showDistrictDetails(district) {
+            const data = districtData[district] || { revenue: 350, growth: 15, status: "good", products: { electronics: 120, fashion: 100, food: 70, home: 40, agriculture: 20, pharma: 15 } };
+            const html = `
+                <div id="overviewContent" class="tab-content active">
+                    <div class="info-card"><strong>📍 ${district} জেলার তথ্য</strong><br>মোট রাজস্ব: ৳${data.revenue} কোটি | বৃদ্ধি: ↑${data.growth}% | অবস্থা: ${data.status === 'good' ? 'স্থিতিশীল' : (data.status === 'warning' ? 'সতর্কতা' : 'জরুরি')}</div>
+                    <canvas id="districtChart" style="height: 220px;"></canvas>
+                </div>
+                <div id="productsContent" class="tab-content"><canvas id="districtProductsChart" style="height: 250px;"></canvas></div>
+                <div id="productTimelineContent" class="tab-content"><div class="info-card">${district} জেলার পণ্য বিক্রয় ট্রেন্ড<br>• ইলেকট্রনিক্স: ↑${Math.floor(Math.random() * 30 + 15)}%<br>• ফ্যাশন: ↑${Math.floor(Math.random() * 25 + 10)}%<br>• খাদ্য: ↑${Math.floor(Math.random() * 40 + 20)}%</div></div>
+                <div id="bestWorstContent" class="tab-content"><div class="info-card"><strong>সেরা বিক্রি:</strong> স্মার্টফোন, ফ্যাশন আইটেম<br><strong>কম বিক্রি:</strong> পুরনো মডেলের ইলেকট্রনিক্স</div></div>
+                <div id="competitorsContent" class="tab-content"><div class="info-card">স্থানীয় প্রতিযোগী: ${Math.floor(Math.random() * 10 + 5)}টি ব্যবসা সক্রিয়</div></div>
+                <div id="inventoryContent" class="tab-content"><div class="info-card">ইনভেন্টরি লেভেল: ${Math.floor(60 + Math.random() * 35)}%</div><div class="stock-level"><div class="stock-fill" style="width:${65 + Math.random() * 30}%; background:#006A4E;"></div></div></div>
+                <div id="supplychainContent" class="tab-content"><div class="info-card">স্থানীয় সাপ্লাই চেইন সক্রিয় | ডেলিভারি সময়: ১-২ দিন | নির্ভরযোগ্যতা: ${Math.floor(85 + Math.random() * 10)}%</div></div>
+                <div id="timelineContent" class="tab-content">${generateTimelineHtml(timelineEvents.slice(0, 3))}</div>
+                <div id="forecastContent" class="tab-content"><canvas id="districtForecastChart" style="height: 150px;"></canvas></div>
+                ${generateExtendedTabContents(district)}
+            `;
+            document.getElementById('regionDetailsContent').innerHTML = html;
+            setTimeout(() => {
+                createDistrictChart(data);
+                createDistrictProductsChart(data);
+                createDistrictForecastChart(data.revenue);
+            }, 100);
+        }
+        
+        // ============================================
+        // CHART FUNCTIONS
+        // ============================================
+        function createNationalChart() {
+            const ctx = document.getElementById('nationalChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, {
+                type: 'bar',
+                data: { labels: Object.keys(divisions), datasets: [{ label: 'রাজস্ব (কোটি ৳)', data: Object.values(divisions).map(d => d.revenue), backgroundColor: '#006A4E' }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top' } } }
+            });
+        }
+        
+        function createMarketShareChart() {
+            const ctx = document.getElementById('marketShareChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, {
+                type: 'pie',
+                data: { labels: Object.keys(divisions), datasets: [{ data: Object.values(divisions).map(d => d.marketShare), backgroundColor: ['#006A4E', '#F42A41', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec489a', '#84cc16'] }] },
+                options: { responsive: true, plugins: { legend: { position: 'right' } } }
+            });
+        }
+        
+        function createNationalProductsChart() {
+            const ctx = document.getElementById('nationalProductsChart')?.getContext('2d');
+            if (!ctx) return;
+            const monthlyData = productCategories.map(c => productPerformance[c.id]?.monthlySales.slice(-1)[0] || 5000);
+            new Chart(ctx, {
+                type: 'radar',
+                data: { labels: productCategories.map(c => c.name), datasets: [{ label: 'বিক্রয় (হাজার)', data: monthlyData.map(d => d/1000), backgroundColor: 'rgba(0,106,78,0.2)', borderColor: '#006A4E' }] },
+                options: { responsive: true }
+            });
+        }
+        
+        function createProductTimelineChart() {
+            const ctx = document.getElementById('productTimelineChart')?.getContext('2d');
+            if (!ctx) return;
+            const months = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+            const datasets = productCategories.slice(0, 5).map((cat, idx) => ({
+                label: cat.name,
+                data: productPerformance[cat.id]?.monthlySales.map(d => d/1000) || Array(12).fill(0),
+                borderColor: cat.color,
+                fill: false
+            }));
+            new Chart(ctx, { type: 'line', data: { labels: months, datasets }, options: { responsive: true, maintainAspectRatio: true } });
+        }
+        
+        function createNationalInventoryChart() {
+            const ctx = document.getElementById('nationalInventoryChart')?.getContext('2d');
+            if (!ctx) return;
+            const inventory = { electronics: 72, fashion: 68, food: 62, home: 58, agriculture: 52, pharma: 48 };
+            new Chart(ctx, { type: 'bar', data: { labels: Object.keys(inventory).map(k => productNames[k]), datasets: [{ label: 'স্টক লেভেল (%)', data: Object.values(inventory), backgroundColor: '#F42A41' }] }, options: { responsive: true } });
+        }
+        
+        function createSupplyChainComparisonChart() {
+            const ctx = document.getElementById('supplyChainComparisonChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'bar', data: { labels: ['ঢাকা', 'চট্টগ্রাম', 'রাজশাহী'], datasets: [{ label: 'সাপ্লাই চেইন দক্ষতা (%)', data: [94, 88, 85], backgroundColor: '#006A4E' }] }, options: { responsive: true } });
+        }
+        
+        function createNationalForecastChart(revenue) {
+            const ctx = document.getElementById('nationalForecastChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'line', data: { labels: ['মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর'], datasets: [{ label: 'পূর্বাভাসিত রাজস্ব', data: [revenue, revenue * 1.04, revenue * 1.09, revenue * 1.14, revenue * 1.19, revenue * 1.24], borderColor: '#F42A41', fill: true }] }, options: { responsive: true } });
+        }
+        
+        function createDivisionRevenueChart(data) {
+            const ctx = document.getElementById('divisionRevenueChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'bar', data: { labels: productCategories.map(c => c.name), datasets: [{ label: 'রাজস্ব (কোটি ৳)', data: [data.revenue * 0.32, data.revenue * 0.28, data.revenue * 0.18, data.revenue * 0.12, data.revenue * 0.05, data.revenue * 0.03, data.revenue * 0.02, 0], backgroundColor: '#006A4E' }] }, options: { responsive: true } });
+        }
+        
+        function createDivisionProductsChart(division) {
+            const ctx = document.getElementById('divisionProductsChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'radar', data: { labels: productCategories.map(c => c.name), datasets: [{ label: 'চাহিদা সূচক', data: [8.8, 8.4, 8.1, 7.6, 7.2, 6.5, 6.8, 6.2], borderColor: '#F42A41', backgroundColor: 'rgba(244,42,65,0.2)' }] }, options: { responsive: true } });
+        }
+        
+        function createDivisionProductTimelineChart(division) {
+            const ctx = document.getElementById('divisionProductTimelineChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'line', data: { labels: ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল'], datasets: [{ label: 'ইলেকট্রনিক্স', data: [120, 135, 148, 162], borderColor: '#3b82f6' }, { label: 'ফ্যাশন', data: [98, 105, 112, 125], borderColor: '#ec489a' }, { label: 'খাদ্য', data: [85, 92, 105, 118], borderColor: '#f59e0b' }] }, options: { responsive: true } });
+        }
+        
+        function createSupplyChainChart() {
+            const ctx = document.getElementById('supplyChainChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'line', data: { labels: ['সপ্তাহ ১', 'সপ্তাহ ২', 'সপ্তাহ ৩', 'সপ্তাহ ৪'], datasets: [{ label: 'ডেলিভারি সাফল্য (%)', data: [92, 94, 95, 96], borderColor: '#006A4E', tension: 0.3 }] }, options: { responsive: true } });
+        }
+        
+        function createDivisionForecastChart(revenue) {
+            const ctx = document.getElementById('divisionForecastChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'line', data: { labels: ['মে', 'জুন', 'জুলাই', 'আগস্ট'], datasets: [{ label: 'পূর্বাভাস', data: [revenue, revenue * 1.05, revenue * 1.11, revenue * 1.17], borderColor: '#F42A41' }] }, options: { responsive: true } });
+        }
+        
+        function createDistrictChart(data) {
+            const ctx = document.getElementById('districtChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'bar', data: { labels: productCategories.slice(0, 6).map(c => c.name), datasets: [{ label: 'রাজস্ব (কোটি ৳)', data: Object.values(data.products).slice(0, 6), backgroundColor: '#F42A41' }] }, options: { responsive: true } });
+        }
+        
+        function createDistrictProductsChart(data) {
+            const ctx = document.getElementById('districtProductsChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'doughnut', data: { labels: productCategories.slice(0, 6).map(c => c.name), datasets: [{ data: Object.values(data.products).slice(0, 6), backgroundColor: ['#006A4E', '#F42A41', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6'] }] }, options: { responsive: true } });
+        }
+        
+        function createDistrictForecastChart(revenue) {
+            const ctx = document.getElementById('districtForecastChart')?.getContext('2d');
+            if (!ctx) return;
+            new Chart(ctx, { type: 'line', data: { labels: ['মে', 'জুন', 'জুলাই'], datasets: [{ label: 'পূর্বাভাস', data: [revenue, revenue * 1.07, revenue * 1.14], borderColor: '#F42A41' }] }, options: { responsive: true } });
+        }
+        
+        // ============================================
+        // UPDATE FUNCTIONS
+        // ============================================
+        function updateGlobalStats() {
+            let totalRev = 0, totalUnits = 0;
+            Object.keys(divisions).forEach(d => { totalRev += divisions[d].revenue; totalUnits += divisions[d].revenue * 380; });
+            document.getElementById('totalRevenue').innerHTML = `৳${totalRev.toLocaleString()} কোটি`;
+            document.getElementById('totalUnits').innerHTML = totalUnits.toLocaleString();
+            document.getElementById('marketShare').innerHTML = `${(totalRev / 42000 * 100).toFixed(1)}%`;
+            document.getElementById('customerSatisfaction').innerHTML = `${(85 + Math.random() * 5).toFixed(1)}%`;
+            
+            // Best selling products
+            const bestSellers = [
+                { name: "স্মার্টফোন", sales: "৩৪,৫০০ ইউনিট/মাস", growth: "+২৮%" },
+                { name: "ই-বাইক", sales: "১২,৮০০ ইউনিট/মাস", growth: "+৭৮%" },
+                { name: "জামদানি শাড়ি", sales: "২৪,০০০ ইউনিট/মাস", growth: "+৬২%" },
+                { name: "এয়ার কন্ডিশনার", sales: "৯,৬০০ ইউনিট/মাস", growth: "+৫৬%" }
+            ];
+            document.getElementById('bestSellingProducts').innerHTML = bestSellers.map(p => `<div class="product-performance-item"><span><i class="fas fa-chart-line" style="color: #10b981;"></i> ${p.name}</span><span>${p.sales} <span class="trend-up">${p.growth}</span></span></div>`).join('');
+            
+            // Worst selling products
+            const worstSellers = [
+                { name: "এমপি৩ প্লেয়ার", sales: "৩২০ ইউনিট/মাস", growth: "-৪৫%" },
+                { name: "ডিজিটাল ক্যামেরা", sales: "৪৫০ ইউনিট/মাস", growth: "-৩২%" },
+                { name: "টেনিস র্যাকেট", sales: "১৮০ ইউনিট/মাস", growth: "-২৮%" }
+            ];
+            document.getElementById('worstSellingProducts').innerHTML = worstSellers.map(p => `<div class="product-performance-item"><span><i class="fas fa-chart-line" style="color: #ef4444;"></i> ${p.name}</span><span>${p.sales} <span class="trend-down">${p.growth}</span></span></div>`).join('');
+            
+            // Trending products
+            document.getElementById('trendingProductsList').innerHTML = trendingProducts.slice(0, 5).map(p => `<div class="trending-item" onclick="showProductDetail('${p.name}')"><span><i class="fas fa-fire" style="color: #f97316;"></i> ${p.name}</span><span class="trend-up">↑${p.growth}%</span></div>`).join('');
+            
+            // Top regions
+            const topDivisions = Object.keys(divisions).sort((a,b) => divisions[b].revenue - divisions[a].revenue).slice(0, 5);
+            document.getElementById('topRegionsList').innerHTML = topDivisions.map((r,i) => `<div class="region-item" onclick="selectDivision('${r}')"><span>${i+1}. ${r}</span><span>৳${divisions[r].revenue.toLocaleString()} কোটি</span><span class="trend-up">↑${divisions[r].growth}%</span></div>`).join('');
+            
+            // Competitors summary
+            const topCompetitors = [{ name: "Daraz", share: 32 }, { name: "Pickaboo", share: 18 }, { name: "Chaldal", share: 12 }];
+            document.getElementById('competitorsSummary').innerHTML = topCompetitors.map(c => `<div class="competitor-item"><span><i class="fas fa-building"></i> ${c.name}</span><span>${c.share}% মার্কেট শেয়ার</span></div>`).join('');
+        }
+        
+        function showProductDetail(productName) {
+            alert(`📦 ${productName}\nবিস্তারিত তথ্য: এই পণ্যটি বর্তমানে ট্রেন্ডিং এ রয়েছে। বিস্তারিত বিশ্লেষণের জন্য ডান প্যানেলের "পণ্য বিশ্লেষণ" ট্যাব ব্যবহার করুন।`);
+        }
+        
+        function setupProductFilters() {
+            const container = document.getElementById('productButtons');
+            container.innerHTML = productCategories.map(cat => `<button class="product-btn" data-product="${cat.id}"><i class="fas ${cat.icon}"></i> ${cat.name}</button>`).join('');
+            container.innerHTML += `<button class="product-btn active" data-product="all"><i class="fas fa-chart-line"></i> সব পণ্য</button>`;
+            
+            document.querySelectorAll('.product-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.product-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentProductFilter = btn.dataset.product;
+                    if (currentDivision && !currentDistrict) showDivisionDetails(currentDivision);
+                    else if (currentDistrict) showDistrictDetails(currentDistrict);
+                    else showAllDivisionSummary();
+                });
+            });
+        }
+        
+        function setupTabs() {
+            document.querySelectorAll('.detail-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    document.getElementById(`${tab.dataset.tab}Content`)?.classList.add('active');
+                });
+            });
+        }
+        
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+            const icon = document.querySelector('.dark-mode-toggle i');
+            icon.className = document.body.classList.contains('dark-mode') ? 'fas fa-sun' : 'fas fa-moon';
+        }
+        
+        // Initialize everything
+        initMap();
+        updateGlobalStats();
+        setupProductFilters();
+        setupTabs();
+    </script>
+</body>
+</html>
